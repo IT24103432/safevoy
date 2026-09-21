@@ -1,0 +1,28 @@
+item_name,category,city,min_fair_price,max_fair_price,currency,source
+Coconut Water,food,Rio de Janeiro,5,10,BRL,manual
+Caipirinha,food,Rio de Janeiro,15,25,BRL,manual
+Açaí Bowl,food,Rio de Janeiro,15,30,BRL,manual
+Street BBQ (churrasco),food,Rio de Janeiro,20,40,BRL,manual
+Fresh Juice,food,Rio de Janeiro,8,15,BRL,manual
+Lunch at Kilo Restaurant,food,Rio de Janeiro,35,45,BRL,manual
+Prato Feito (PF) lunch,food,Rio de Janeiro,35,45,BRL,manual
+Souvenir T-shirt,souvenir,Rio de Janeiro,40,80,BRL,manual
+Handmade Bracelet,souvenir,Rio de Janeiro,15,35,BRL,manual
+Football Jersey (knockoff),souvenir,Rio de Janeiro,45,60,BRL,manual
+Fridge Magnet,souvenir,Rio de Janeiro,10,20,BRL,manual
+Handmade Bag,souvenir,Rio de Janeiro,60,120,BRL,manual
+Leather Belt,souvenir,Rio de Janeiro,40,80,BRL,manual
+Oil Painting (small),souvenir,Rio de Janeiro,80,200,BRL,manual
+Uber from Airport,taxi,Rio de Janeiro,60,72,BRL,manual
+Fixed Taxi from Airport,taxi,Rio de Janeiro,100,120,BRL,manual
+Taxi around town (daytime),taxi,Rio de Janeiro,10,50,BRL,manual
+Taxi around town (nighttime),taxi,Rio de Janeiro,70,120,BRL,manual
+Metro ticket,taxi,Rio de Janeiro,7,8,BRL,manual
+Ferry ticket,taxi,Rio de Janeiro,12,15,BRL,manual
+Santa Teresa Tram,taxi,Rio de Janeiro,17,21,BRL,manual
+Christ the Redeemer ticket,tour,Rio de Janeiro,125,135,BRL,manual
+Museum of Tomorrow entry,tour,Rio de Janeiro,25,30,BRL,manual
+Favela walking tour,tour,Rio de Janeiro,60,120,BRL,manual
+Boat tour,tour,Rio de Janeiro,100,200,BRL,manual
+Hang gliding,tour,Rio de Janeiro,350,500,BRL,manual
+Ipanema Hippie Fair guided tour,tour,Rio de Janeiro,400,450,BRL,manual
