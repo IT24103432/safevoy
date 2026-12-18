@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../widgets/safevoy_logo.dart';
 
 class TranslationScreen extends StatefulWidget {
   final Function(int) onNavTap;
@@ -54,7 +55,7 @@ class _TranslationScreenState extends State<TranslationScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Row(children: [
-            Container(width: 26, height: 26, decoration: BoxDecoration(color: AppColors.yellow, borderRadius: BorderRadius.circular(6)), child: const Icon(Icons.shield, color: Colors.black, size: 14)),
+            const SafeVoyLogo(size: 28, borderRadius: 7),
             const SizedBox(width: 8),
             const Text('SafeVoy', style: TextStyle(color: AppColors.textPrimary, fontSize: 18, fontWeight: FontWeight.w700)),
           ]),

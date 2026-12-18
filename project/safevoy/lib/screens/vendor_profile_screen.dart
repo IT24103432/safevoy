@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../widgets/safevoy_logo.dart';
 import '../models/vendor.dart';
 import '../models/price_data.dart';
 import '../services/supabase_service.dart';
@@ -211,7 +212,7 @@ class _VendorProfileScreenState extends State<VendorProfileScreen> {
         ),
         const SizedBox(width: 12),
         Row(children: [
-          Container(width: 24, height: 24, decoration: BoxDecoration(color: AppColors.yellow, borderRadius: BorderRadius.circular(5)), child: const Icon(Icons.shield, color: Colors.black, size: 13)),
+          const SafeVoyLogo(size: 26, borderRadius: 6),
           const SizedBox(width: 6),
           const Text('SafeVoy', style: TextStyle(color: AppColors.textPrimary, fontSize: 17, fontWeight: FontWeight.w700)),
         ]),

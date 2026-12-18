@@ -1,9 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../theme/app_theme.dart';
 import '../services/supabase_service.dart';
 import 'main_shell.dart';
-import 'register_screen.dart';
+
+class _AuthColors {
+  static const primary = Color(0xFF0D3B26);
+  static const onPrimary = Color(0xFFFFFFFF);
+  static const emeraldAccent = Color(0xFF11613E);
+  static const goldAccent = Color(0xFFFBC02D);
+  static const surface = Color(0xFFFFFFFF);
+  static const surfaceCard = Color(0xFFFFFFFF);
+  static const surfaceInput = Color(0xFFF7FAF8);
+  static const surfaceMuted = Color(0xFFEFF5F1);
+  static const onSurface = Color(0xFF0F1F17);
+  static const onSurfaceVariant = Color(0xFF3D5245);
+  static const outline = Color(0xFF5C7365);
+  static const outlineVariant = Color(0xFFDCE6DF);
+  static const outlineInput = Color(0xFFC2D4C8);
+}
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -13,25 +27,54 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+
+  bool _isSignInMode = true;
+  bool _isPortuguese = false;
   bool _obscurePassword = true;
   bool _isLoading = false;
 
   @override
   void dispose() {
+    _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
-  Future<void> _signIn() async {
+  String _t(String en, String pt) => _isPortuguese ? pt : en;
+
+  Future<void> _submitAuth() async {
+    final name = _nameController.text.trim();
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
 
+    if (!_isSignInMode && name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_t('Full name is required', 'Nome completo é obrigatório'))),
+      );
+      return;
+    }
+
     if (email.isEmpty || password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Email and password are required')),
+        SnackBar(content: Text(_t('Email and password are required', 'E-mail e senha são obrigatórios'))),
+      );
+      return;
+    }
+
+    if (!email.contains('@')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_t('Enter a valid email address', 'Digite um e-mail válido'))),
+      );
+      return;
+    }
+
+    if (!_isSignInMode && password.length < 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_t('Password must be at least 6 characters', 'A senha deve ter pelo menos 6 caracteres'))),
       );
       return;
     }
@@ -39,16 +82,58 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final response = await SupabaseService.signInWithEmail(email, password);
-      if (response.session != null && mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const MainShell()),
+      if (_isSignInMode) {
+        final response = await SupabaseService.signInWithEmail(email, password);
+        if (response.session != null && mounted) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const MainShell()),
+          );
+        } else if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(_t('Sign in failed: Please check your credentials', 'Falha ao entrar: verifique suas credenciais'))),
+          );
+        }
+      } else {
+        final response = await SupabaseService.signUpWithEmail(
+          email,
+          password,
+          name: name,
         );
-      } else if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Sign in failed: Please check your credentials')),
-        );
+        if (response.user != null) {
+          if (response.session != null) {
+            await SupabaseService.syncUserToSupabase(
+              id: response.user!.id,
+              email: response.user!.email ?? email,
+              name: name,
+            );
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(_t('Account created! Welcome to SafeVoy.', 'Conta criada! Bem-vindo ao SafeVoy.'))),
+              );
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (_) => const MainShell()),
+              );
+            }
+          } else if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  _t(
+                    'Account created! Check your email to confirm before signing in.',
+                    'Conta criada! Verifique seu e-mail para confirmar antes de entrar.',
+                  ),
+                ),
+              ),
+            );
+            setState(() => _isSignInMode = true);
+          }
+        } else if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(_t('Registration failed: Unable to create account', 'Falha no cadastro: não foi possível criar a conta'))),
+          );
+        }
       }
     } on AuthException catch (e) {
       if (mounted) {
@@ -59,7 +144,7 @@ class _LoginScreenState extends State<LoginScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Sign in failed: $e')),
+          SnackBar(content: Text(_t('Authentication failed: $e', 'Falha na autenticação: $e'))),
         );
       }
     } finally {
@@ -82,7 +167,7 @@ class _LoginScreenState extends State<LoginScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Social sign-in unavailable: $e')),
+          SnackBar(content: Text(_t('Social sign-in unavailable: $e', 'Login social indisponível: $e'))),
         );
       }
     } finally {
@@ -102,27 +187,31 @@ class _LoginScreenState extends State<LoginScreen> {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              backgroundColor: const Color(0xFF161C16),
+              backgroundColor: _AuthColors.surfaceCard,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(18),
-                side: const BorderSide(color: AppColors.border, width: 0.5),
+                side: const BorderSide(color: _AuthColors.outlineVariant),
               ),
-              title: const Text(
-                'Reset Password',
-                style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w700),
+              title: Text(
+                _t('Reset Password', 'Redefinir Senha'),
+                style: const TextStyle(color: _AuthColors.onSurface, fontWeight: FontWeight.w700),
               ),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Enter your email address and we will send you a password reset link.',
-                    style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+                  Text(
+                    _t(
+                      'Enter your email address and we will send you a password reset link.',
+                      'Digite seu e-mail e enviaremos um link para redefinir sua senha.',
+                    ),
+                    style: const TextStyle(color: _AuthColors.onSurfaceVariant, fontSize: 13),
                   ),
                   const SizedBox(height: 14),
                   _buildTextField(
                     controller: resetEmailController,
                     hint: 'name@voyage.com',
+                    icon: Icons.mail_outline,
                     keyboardType: TextInputType.emailAddress,
                   ),
                 ],
@@ -130,7 +219,10 @@ class _LoginScreenState extends State<LoginScreen> {
               actions: [
                 TextButton(
                   onPressed: isSending ? null : () => Navigator.pop(dialogContext),
-                  child: const Text('Cancel', style: TextStyle(color: AppColors.textMuted)),
+                  child: Text(
+                    _t('Cancel', 'Cancelar'),
+                    style: const TextStyle(color: _AuthColors.outline),
+                  ),
                 ),
                 ElevatedButton(
                   onPressed: isSending
@@ -139,7 +231,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           final email = resetEmailController.text.trim();
                           if (email.isEmpty || !email.contains('@')) {
                             ScaffoldMessenger.of(this.context).showSnackBar(
-                              const SnackBar(content: Text('Please enter a valid email address')),
+                              SnackBar(content: Text(_t('Please enter a valid email address', 'Digite um e-mail válido'))),
                             );
                             return;
                           }
@@ -149,7 +241,14 @@ class _LoginScreenState extends State<LoginScreen> {
                             if (dialogContext.mounted) Navigator.pop(dialogContext);
                             if (mounted) {
                               ScaffoldMessenger.of(this.context).showSnackBar(
-                                SnackBar(content: Text('Password reset email sent to $email')),
+                                SnackBar(
+                                  content: Text(
+                                    _t(
+                                      'Password reset email sent to $email',
+                                      'E-mail de redefinição enviado para $email',
+                                    ),
+                                  ),
+                                ),
                               );
                             }
                           } on AuthException catch (e) {
@@ -161,7 +260,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           } catch (e) {
                             if (mounted) {
                               ScaffoldMessenger.of(this.context).showSnackBar(
-                                SnackBar(content: Text('Failed to send reset email: $e')),
+                                SnackBar(content: Text(_t('Failed to send reset email: $e', 'Erro ao enviar e-mail: $e'))),
                               );
                             }
                           } finally {
@@ -171,17 +270,20 @@ class _LoginScreenState extends State<LoginScreen> {
                           }
                         },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.yellow,
-                    foregroundColor: Colors.black,
+                    backgroundColor: _AuthColors.primary,
+                    foregroundColor: _AuthColors.onPrimary,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                   child: isSending
                       ? const SizedBox(
                           width: 16,
                           height: 16,
-                          child: CircularProgressIndicator(color: Colors.black, strokeWidth: 2),
+                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                         )
-                      : const Text('Send Link', style: TextStyle(fontWeight: FontWeight.w700)),
+                      : Text(
+                          _t('Send Link', 'Enviar Link'),
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
                 ),
               ],
             );
@@ -191,46 +293,101 @@ class _LoginScreenState extends State<LoginScreen> {
     );
     resetEmailController.dispose();
   }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.bgDeep,
-      body: Stack(
+      backgroundColor: _AuthColors.surface,
+      body: Column(
         children: [
-          // Background glow effect
-          Positioned(
-            top: -100,
-            left: -100,
-            right: -100,
-            child: Container(
-              height: 400,
-              decoration: const BoxDecoration(
-                gradient: RadialGradient(
-                  colors: [Color(0x33FBBF24), Colors.transparent],
-                  radius: 0.6,
+          _buildTopHeader(),
+          Expanded(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 448),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildBrandLockup(),
+                      const SizedBox(height: 16),
+                      _buildAuthCard(),
+                    ],
+                  ),
                 ),
+              ),
+            ),
+          ),
+          _buildTrustFooter(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTopHeader() {
+    return Container(
+      width: double.infinity,
+      color: _AuthColors.primary,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Opacity(
+              opacity: 0.35,
+              child: Image.asset(
+                'assets/auth_header_bg.png',
+                fit: BoxFit.cover,
               ),
             ),
           ),
           SafeArea(
-            child: Column(
-              children: [
-                Expanded(
-                  child: Center(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Column(
-                        children: [
-                          const SizedBox(height: 40),
-                          _buildLoginCard(),
-                          const SizedBox(height: 32),
-                          _buildFooter(),
-                        ],
-                      ),
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: _AuthColors.primary.withValues(alpha: 0.8),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: _AuthColors.onPrimary.withValues(alpha: 0.2)),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.explore, size: 16, color: _AuthColors.goldAccent),
+                        SizedBox(width: 4),
+                        Text(
+                          'Rio de Janeiro',
+                          style: TextStyle(
+                            color: _AuthColors.onPrimary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            letterSpacing: 0.3,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-              ],
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: _AuthColors.primary.withValues(alpha: 0.8),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: _AuthColors.onPrimary.withValues(alpha: 0.2)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildLangOption('EN', !_isPortuguese, () => setState(() => _isPortuguese = false)),
+                        _buildLangOption('PT-BR', _isPortuguese, () => setState(() => _isPortuguese = true)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -238,194 +395,223 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _buildLoginCard() {
+  Widget _buildLangOption(String label, bool selected, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: selected ? _AuthColors.surfaceCard : Colors.transparent,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected ? _AuthColors.primary : _AuthColors.onPrimary,
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            letterSpacing: 0.3,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBrandLockup() {
+    return Image.asset(
+      'assets/logo.png',
+      height: 150,
+      fit: BoxFit.contain,
+    );
+  }
+
+  Widget _buildAuthCard() {
     return Container(
-      padding: const EdgeInsets.all(28),
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: const Color(0xFF161C16),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.border, width: 0.5),
-        boxShadow: [
+        color: _AuthColors.surfaceCard,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: _AuthColors.outlineVariant),
+        boxShadow: const [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
-            blurRadius: 40,
-            offset: const Offset(0, 20),
+            color: Color(0x140B2D48),
+            blurRadius: 32,
+            offset: Offset(0, 12),
+          ),
+          BoxShadow(
+            color: Color(0x0A0B2D48),
+            blurRadius: 6,
+            offset: Offset(0, 2),
           ),
         ],
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Logo icon
+          // Segmented Mode Switcher
           Container(
-            width: 72,
-            height: 72,
+            padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: AppColors.yellow,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.yellowGlow,
-                  blurRadius: 24,
-                  spreadRadius: 4,
+              color: _AuthColors.surfaceMuted,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: _AuthColors.outlineVariant),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _buildModeTab(
+                    label: _t('Sign In', 'Entrar'),
+                    active: _isSignInMode,
+                    onTap: () => setState(() => _isSignInMode = true),
+                  ),
+                ),
+                Expanded(
+                  child: _buildModeTab(
+                    label: _t('Create Account', 'Criar Conta'),
+                    active: !_isSignInMode,
+                    onTap: () => setState(() => _isSignInMode = false),
+                  ),
                 ),
               ],
             ),
-            child: const Icon(
-              Icons.shield_outlined,
-              color: Colors.black,
-              size: 36,
-            ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
 
-          // Title
-          const Text(
-            'SafeVoy',
-            style: TextStyle(
-              color: AppColors.textPrimary,
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.5,
+          // Full Name (Create Account only)
+          if (!_isSignInMode) ...[
+            _buildFieldLabel(_t('Full name', 'Nome completo')),
+            const SizedBox(height: 4),
+            _buildTextField(
+              controller: _nameController,
+              hint: 'Clara Mendes',
+              icon: Icons.person_outline,
             ),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Welcome Back, Traveler',
-            style: TextStyle(
-              color: AppColors.textMuted,
-              fontSize: 15,
-            ),
-          ),
-          const SizedBox(height: 28),
+            const SizedBox(height: 16),
+          ],
 
-          // Social buttons
+          // Email Field
+          _buildFieldLabel(_t('Email address', 'E-mail')),
+          const SizedBox(height: 4),
+          _buildTextField(
+            controller: _emailController,
+            hint: 'name@voyage.com',
+            icon: Icons.mail_outline,
+            keyboardType: TextInputType.emailAddress,
+          ),
+          const SizedBox(height: 16),
+
+          // Password Field
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(child: _buildSocialBtn('GOOGLE', _googleIcon(), () => _signInWithOAuth(OAuthProvider.google))),
-              const SizedBox(width: 12),
-              Expanded(child: _buildSocialBtn('APPLE', _appleIcon(), () => _signInWithOAuth(OAuthProvider.apple))),
+              _buildFieldLabel(_t('Password', 'Senha')),
+              if (_isSignInMode)
+                TextButton(
+                  onPressed: _isLoading ? null : _showForgotPasswordDialog,
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: Text(
+                    _t('Forgot password?', 'Esqueceu a senha?'),
+                    style: const TextStyle(
+                      color: _AuthColors.emeraldAccent,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
+                ),
             ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 4),
+          _buildTextField(
+            controller: _passwordController,
+            hint: _t('Enter your password', 'Digite sua senha'),
+            icon: Icons.lock_outline,
+            obscure: _obscurePassword,
+            isPassword: true,
+            onTogglePassword: () => setState(() => _obscurePassword = !_obscurePassword),
+          ),
+          const SizedBox(height: 16),
+
+          // Primary CTA
+          SizedBox(
+            height: 52,
+            child: ElevatedButton(
+              onPressed: _isLoading ? null : _submitAuth,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _AuthColors.primary,
+                foregroundColor: _AuthColors.onPrimary,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              child: _isLoading
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
+                    )
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          _isSignInMode
+                              ? _t('Explore Brazil Safely', 'Explorar o Brasil com Segurança')
+                              : _t('Create SafeVoy Account', 'Criar Conta SafeVoy'),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.1,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.arrow_forward, size: 20, color: _AuthColors.goldAccent),
+                      ],
+                    ),
+            ),
+          ),
+          const SizedBox(height: 16),
 
           // Divider
           Row(
             children: [
-              Expanded(child: Divider(color: AppColors.border, thickness: 0.5)),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12),
+              const Expanded(child: Divider(color: _AuthColors.outlineVariant, thickness: 1)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: Text(
-                  'OR USE EMAIL',
-                  style: TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.8,
+                  _t('or continue with', 'ou continue com'),
+                  style: const TextStyle(
+                    color: _AuthColors.outline,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: 0.3,
                   ),
                 ),
               ),
-              Expanded(child: Divider(color: AppColors.border, thickness: 0.5)),
+              const Expanded(child: Divider(color: _AuthColors.outlineVariant, thickness: 1)),
             ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
 
-          // Email field
-          _buildFieldLabel('EMAIL ADDRESS'),
-          const SizedBox(height: 8),
-          _buildTextField(
-            controller: _emailController,
-            hint: 'name@voyage.com',
-            keyboardType: TextInputType.emailAddress,
-          ),
-          const SizedBox(height: 18),
-
-          // Password field
+          // Social Sign-In
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildFieldLabel('PASSWORD'),
-              TextButton(
-                onPressed: _isLoading ? null : _showForgotPasswordDialog,
-                style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: const Text(
-                  'Forgot?',
-                  style: TextStyle(
-                    color: AppColors.yellow,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
+              Expanded(
+                child: _buildSocialBtn(
+                  label: 'Google',
+                  icon: _googleIcon(),
+                  onTap: () => _signInWithOAuth(OAuthProvider.google),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          _buildTextField(
-            controller: _passwordController,
-            hint: '',
-            obscure: _obscurePassword,
-            isPassword: true,
-            onTogglePassword: () =>
-                setState(() => _obscurePassword = !_obscurePassword),
-          ),
-          const SizedBox(height: 28),
-
-          // CTA Button
-          SizedBox(
-            width: double.infinity,
-            height: 54,
-            child: ElevatedButton(
-              onPressed: _isLoading ? null : _signIn,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.yellow,
-                foregroundColor: Colors.black,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              child: _isLoading
-                  ? const SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(color: Colors.black, strokeWidth: 2.5),
-                    )
-                  : const Text(
-                      'Explore Brazil Safely',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // Sign up link
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Text(
-                'New to SafeVoy? ',
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
-              ),
-              GestureDetector(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const RegisterScreen()),
-                  );
-                },
-                child: const Text(
-                  'Create an Account',
-                  style: TextStyle(
-                    color: AppColors.yellow,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildSocialBtn(
+                  label: 'Apple',
+                  icon: const Icon(Icons.apple, color: _AuthColors.onSurface, size: 20),
+                  onTap: () => _signInWithOAuth(OAuthProvider.apple),
                 ),
               ),
             ],
@@ -435,15 +621,112 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _buildSocialBtn(String label, Widget icon, VoidCallback onTap) {
+  Widget _buildModeTab({
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
     return GestureDetector(
-      onTap: _isLoading ? null : onTap,
-      child: Container(
-        height: 50,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        constraints: const BoxConstraints(minHeight: 40),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         decoration: BoxDecoration(
-          color: const Color(0xFF252A25),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.border, width: 0.5),
+          color: active ? _AuthColors.primary : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: active ? _AuthColors.onPrimary : _AuthColors.onSurfaceVariant,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.1,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFieldLabel(String label) {
+    return Text(
+      label,
+      style: const TextStyle(
+        color: _AuthColors.onSurface,
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.2,
+      ),
+    );
+  }
+
+  Widget _buildTextField({
+    required TextEditingController controller,
+    required String hint,
+    required IconData icon,
+    TextInputType keyboardType = TextInputType.text,
+    bool obscure = false,
+    bool isPassword = false,
+    VoidCallback? onTogglePassword,
+  }) {
+    return TextField(
+      controller: controller,
+      obscureText: obscure,
+      keyboardType: keyboardType,
+      style: const TextStyle(
+        color: _AuthColors.onSurface,
+        fontSize: 14,
+        fontWeight: FontWeight.w400,
+      ),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: const TextStyle(color: _AuthColors.outline, fontSize: 14),
+        filled: true,
+        fillColor: _AuthColors.surfaceInput,
+        prefixIcon: Icon(icon, color: _AuthColors.outline, size: 20),
+        suffixIcon: isPassword
+            ? IconButton(
+                icon: Icon(
+                  obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                  color: _AuthColors.outline,
+                  size: 20,
+                ),
+                onPressed: onTogglePassword,
+              )
+            : null,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: _AuthColors.outlineInput),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: _AuthColors.outlineInput),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: _AuthColors.emeraldAccent, width: 1.5),
+        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      ),
+    );
+  }
+
+  Widget _buildSocialBtn({
+    required String label,
+    required Widget icon,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: _isLoading ? null : onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        height: 48,
+        decoration: BoxDecoration(
+          color: _AuthColors.surfaceInput,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: _AuthColors.outlineInput),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -453,10 +736,10 @@ class _LoginScreenState extends State<LoginScreen> {
             Text(
               label,
               style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.5,
+                color: _AuthColors.onSurface,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.1,
               ),
             ),
           ],
@@ -467,116 +750,60 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Widget _googleIcon() {
     return Container(
-      width: 20,
-      height: 20,
-      decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
-      child: const Center(
-        child: Text('G', style: TextStyle(color: Colors.red, fontSize: 13, fontWeight: FontWeight.w700)),
-      ),
-    );
-  }
-
-  Widget _appleIcon() {
-    return const Icon(Icons.apple, color: AppColors.textPrimary, size: 22);
-  }
-
-  Widget _buildFieldLabel(String label) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: AppColors.textSecondary,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.8,
+      width: 18,
+      height: 18,
+      alignment: Alignment.center,
+      child: const Text(
+        'G',
+        style: TextStyle(
+          color: Color(0xFFEA4335),
+          fontSize: 16,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );
   }
 
-  Widget _buildTextField({
-    required TextEditingController controller,
-    required String hint,
-    TextInputType keyboardType = TextInputType.text,
-    bool obscure = false,
-    bool isPassword = false,
-    VoidCallback? onTogglePassword,
-  }) {
-    return TextField(
-      controller: controller,
-      obscureText: obscure,
-      keyboardType: keyboardType,
-      style: const TextStyle(color: AppColors.textPrimary, fontSize: 15),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 14),
-        filled: true,
-        fillColor: const Color(0xFF1E241E),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.border, width: 0.5),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.border, width: 0.5),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.yellow, width: 1),
-        ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        suffixIcon: isPassword
-            ? IconButton(
-                icon: Icon(
-                  obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                  color: AppColors.textMuted,
-                  size: 20,
-                ),
-                onPressed: onTogglePassword,
-              )
-            : null,
+  Widget _buildTrustFooter() {
+    return Container(
+      width: double.infinity,
+      color: _AuthColors.primary,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Opacity(
+              opacity: 0.30,
+              child: Image.asset(
+                'assets/auth_footer_bg.png',
+                fit: BoxFit.cover,
+              ),
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.verified_user_outlined, size: 16, color: _AuthColors.goldAccent),
+                  const SizedBox(width: 8),
+                  Text(
+                    _t('ENCRYPTED END-TO-END', 'CRIPTOGRAFIA DE PONTA A PONTA'),
+                    style: const TextStyle(
+                      color: _AuthColors.onPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: 0.5,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
-    );
-  }
-
-  Widget _buildFooter() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Container(
-          width: 6,
-          height: 6,
-          decoration: const BoxDecoration(
-            color: AppColors.yellow,
-            shape: BoxShape.circle,
-          ),
-        ),
-        const SizedBox(width: 8),
-        const Text(
-          'ENCRYPTED END-TO-END',
-          style: TextStyle(
-            color: AppColors.textMuted,
-            fontSize: 10,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
-          ),
-        ),
-        const SizedBox(width: 12),
-        const Text('|', style: TextStyle(color: AppColors.border)),
-        const SizedBox(width: 12),
-        const Icon(Icons.language, color: AppColors.textMuted, size: 12),
-        const SizedBox(width: 4),
-        const Text(
-          'PORTUGUÊS (BR)',
-          style: TextStyle(
-            color: AppColors.textMuted,
-            fontSize: 10,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
-          ),
-        ),
-      ],
     );
   }
 }
