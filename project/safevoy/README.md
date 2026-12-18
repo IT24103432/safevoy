@@ -23,7 +23,7 @@ SafeVoy is a modern Flutter mobile and web application designed to help internat
 | :--- | :--- | :--- |
 | **Frontend Framework** | [Flutter](https://flutter.dev/) (Dart) | Cross-platform framework targeting Web, iOS, and Android |
 | **Database & API** | [Supabase](https://supabase.io/) (PostgreSQL) | Managed database, real-time subscriptions, and REST API |
-| **Authentication** | Firebase Auth / Supabase Auth | User sign-in, registration, and session management |
+| **Authentication** | Supabase Auth | User sign-in, registration, password reset, and session management |
 | **External APIs** | Google Maps SDK, Google Speech-to-Text, Google Translate | Mapping, voice recognition, and real-time translation |
 | **Design System** | Custom Vanilla Flutter Theme | Dark theme (`#0D110D` background, `#FBBF24` yellow, `#4ADE80` green) |
 
@@ -104,7 +104,7 @@ SafeVoy relies on a PostgreSQL schema hosted on Supabase:
 
 - [x] **Phase 1 — Core UI & Navigation:** 6 core screens, bottom navigation shell, and dark theme design system.
 - [x] **Phase 2 — Supabase Data Integration:** Real-time fetching of Rio scam hotspots, vendor data, and community scam reporting.
-- [ ] **Phase 3 — Auth Integration:** Complete Firebase & Supabase user authentication flow.
+- [x] **Phase 3 — Auth Integration:** Complete Supabase user authentication flow (sign-in, sign-up, password reset, and profile sync).
 - [ ] **Phase 4 — Translation & Price Scanner:** Live price parsing from translated conversations with automated overcharge alerts.
 - [ ] **Phase 5 — Passive Learning Module:** Interactive phrase flashcards and streak tracking.
 - [ ] **Phase 6 — Google Maps SDK:** Live GPS positioning, turn-by-turn safe routing, and custom interactive map pins.

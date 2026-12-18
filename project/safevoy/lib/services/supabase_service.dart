@@ -7,16 +7,9 @@ import '../models/price_data.dart';
 class SupabaseService {
   static final _client = Supabase.instance.client;
 
-  static Map<String, dynamic>? _customUser;
-
   static User? get currentUser => _client.auth.currentUser;
   static Session? get currentSession => _client.auth.currentSession;
-  static bool get isAuthenticated => currentSession != null || _customUser != null;
-  static Map<String, dynamic>? get customUser => _customUser;
-
-  static void setCustomUser(Map<String, dynamic> userMap) {
-    _customUser = userMap;
-  }
+  static bool get isAuthenticated => currentSession != null;
 
   static Future<AuthResponse> signInWithEmail(String email, String password) async {
     return await _client.auth.signInWithPassword(
@@ -25,37 +18,24 @@ class SupabaseService {
     );
   }
 
-  static Future<bool> signInWithEmailOrFallback(String email, String password) async {
-    try {
-      final response = await _client.auth.signInWithPassword(email: email, password: password);
-      if (response.user != null) {
-        _customUser = {
-          'id': response.user!.id,
-          'email': response.user!.email ?? email,
-        };
-        return true;
-      }
-    } on AuthException catch (_) {
-      final row = await _client.from('users').select().eq('email', email).maybeSingle();
-      if (row != null) {
-        _customUser = Map<String, dynamic>.from(row);
-        return true;
-      }
-      rethrow;
-    } catch (_) {
-      final row = await _client.from('users').select().eq('email', email).maybeSingle();
-      if (row != null) {
-        _customUser = Map<String, dynamic>.from(row);
-        return true;
-      }
-    }
-    return false;
+  static Future<bool> signInWithOAuth(OAuthProvider provider) async {
+    return await _client.auth.signInWithOAuth(provider);
   }
 
-  static Future<AuthResponse> signUpWithEmail(String email, String password) async {
+  static Future<AuthResponse> signUpWithEmail(
+    String email,
+    String password, {
+    String? name,
+    String? homeCountry,
+  }) async {
+    final data = <String, dynamic>{};
+    if (name != null && name.isNotEmpty) data['full_name'] = name;
+    if (homeCountry != null && homeCountry.isNotEmpty) data['home_country'] = homeCountry;
+
     return await _client.auth.signUp(
       email: email,
       password: password,
+      data: data.isNotEmpty ? data : null,
     );
   }
 
@@ -64,10 +44,13 @@ class SupabaseService {
   }
 
   static Future<void> signOut() async {
-    _customUser = null;
-    try {
-      await _client.auth.signOut();
-    } catch (_) {}
+    await _client.auth.signOut();
+  }
+
+  static Future<Map<String, dynamic>?> getUserProfile() async {
+    final user = currentUser;
+    if (user == null) return null;
+    return await _client.from('users').select().eq('id', user.id).maybeSingle();
   }
 
   static Future<void> syncUserToSupabase({
@@ -87,15 +70,29 @@ class SupabaseService {
 
   static Future<UserResponse> updateUserProfile({
     String? fullName,
+    String? homeCountry,
     String? avatarUrl,
     String? bio,
   }) async {
     final metadata = <String, dynamic>{};
     if (fullName != null) metadata['full_name'] = fullName;
+    if (homeCountry != null) metadata['home_country'] = homeCountry;
     if (avatarUrl != null) metadata['avatar_url'] = avatarUrl;
     if (bio != null) metadata['bio'] = bio;
 
-    return await _client.auth.updateUser(UserAttributes(data: metadata));
+    final response = await _client.auth.updateUser(UserAttributes(data: metadata));
+
+    final user = response.user ?? currentUser;
+    if (user != null && user.email != null) {
+      await syncUserToSupabase(
+        id: user.id,
+        email: user.email!,
+        name: fullName,
+        homeCountry: homeCountry,
+      );
+    }
+
+    return response;
   }
 
   static Future<List<ScamHotspot>> getScamHotspots() async {

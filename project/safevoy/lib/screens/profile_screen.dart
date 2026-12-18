@@ -12,6 +12,7 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   late final TextEditingController _nameController;
+  late final TextEditingController _countryController;
   late final TextEditingController _bioController;
   late final TextEditingController _avatarController;
   bool _isLoading = false;
@@ -22,13 +23,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final user = SupabaseService.currentUser;
     final metadata = user?.userMetadata ?? {};
     _nameController = TextEditingController(text: metadata['full_name']?.toString() ?? '');
+    _countryController = TextEditingController(text: metadata['home_country']?.toString() ?? '');
     _bioController = TextEditingController(text: metadata['bio']?.toString() ?? '');
     _avatarController = TextEditingController(text: metadata['avatar_url']?.toString() ?? '');
+    _loadDbProfile();
+  }
+
+  Future<void> _loadDbProfile() async {
+    try {
+      final profile = await SupabaseService.getUserProfile();
+      if (!mounted || profile == null) return;
+      setState(() {
+        if (_nameController.text.isEmpty && profile['name'] != null) {
+          _nameController.text = profile['name'].toString();
+        }
+        if (_countryController.text.isEmpty && profile['home_country'] != null) {
+          _countryController.text = profile['home_country'].toString();
+        }
+      });
+    } catch (_) {}
   }
 
   @override
   void dispose() {
     _nameController.dispose();
+    _countryController.dispose();
     _bioController.dispose();
     _avatarController.dispose();
     super.dispose();
@@ -39,15 +58,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       await SupabaseService.updateUserProfile(
         fullName: _nameController.text.trim(),
+        homeCountry: _countryController.text.trim(),
         bio: _bioController.text.trim(),
         avatarUrl: _avatarController.text.trim(),
       );
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile updated')));
       setState(() {});
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Update failed: $e')));
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
@@ -111,6 +135,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     _buildInfoRow('Email', user?.email ?? 'Unknown'),
                     _buildInfoRow('User ID', user?.id ?? 'N/A'),
                     _buildInfoRow('Display name', metadata['full_name']?.toString() ?? 'Traveler'),
+                    _buildInfoRow('Home country', metadata['home_country']?.toString() ?? 'Not set'),
                     _buildInfoRow('Bio', metadata['bio']?.toString() ?? 'No bio set'),
                   ],
                 ),
@@ -119,6 +144,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const Text('Profile Details', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
               const SizedBox(height: 16),
               _buildField('Name', _nameController),
+              const SizedBox(height: 16),
+              _buildField('Home Country', _countryController),
               const SizedBox(height: 16),
               _buildField('Bio', _bioController, maxLines: 3),
               const SizedBox(height: 16),

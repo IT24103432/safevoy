@@ -70,30 +70,39 @@ class _RegisterScreenState extends State<RegisterScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final response = await SupabaseService.signUpWithEmail(email, password);
+      final response = await SupabaseService.signUpWithEmail(
+        email,
+        password,
+        name: name.isNotEmpty ? name : null,
+        homeCountry: country.isNotEmpty ? country : null,
+      );
       if (response.user != null) {
-        await SupabaseService.syncUserToSupabase(
-          id: response.user!.id,
-          email: response.user!.email ?? email,
-          name: name.isNotEmpty ? name : null,
-          homeCountry: country.isNotEmpty ? country : null,
-        );
-
-        SupabaseService.setCustomUser({
-          'id': response.user!.id,
-          'email': email,
-          'name': name,
-          'home_country': country,
-        });
-
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Account created! Welcome to SafeVoy.')),
+        if (response.session != null) {
+          await SupabaseService.syncUserToSupabase(
+            id: response.user!.id,
+            email: response.user!.email ?? email,
+            name: name.isNotEmpty ? name : null,
+            homeCountry: country.isNotEmpty ? country : null,
           );
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (_) => const MainShell()),
-          );
+
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Account created! Welcome to SafeVoy.')),
+            );
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (_) => const MainShell()),
+            );
+          }
+        } else {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Account created! Check your email to confirm before signing in.'),
+              ),
+            );
+            Navigator.pop(context);
+          }
         }
       } else {
         if (mounted) {
